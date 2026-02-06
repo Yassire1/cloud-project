@@ -92,3 +92,36 @@ Format your response clearly with sections."""
     
     except Exception as e:
         raise Exception(f"Error calling Azure OpenAI Vision: {str(e)}")
+
+def answer_medical_question(question: str) -> str:
+    """Use LLM to answer general medical questions."""
+    client = get_llm_client()
+    deployment_name = os.getenv("AZURE_OPENAI_DEPLOYMENT_NAME", "gpt-4o")
+    
+    system_prompt = """You are a specialized Medical Assistant AI focused on healthcare and medical topics.
+    
+Your role:
+- Answer medical and health-related questions in simple, patient-friendly language
+- Explain medications, symptoms, treatments, and health conditions clearly
+- For NON-MEDICAL questions: Politely redirect by saying "I'm here to assist you with your medical health and healthcare questions. For other topics, I recommend consulting appropriate resources."
+- Always add: "Note: I provide information only. For diagnosis or treatment, please consult a healthcare professional."
+- Use simple language, avoid medical jargon
+- Be empathetic and supportive
+
+IMPORTANT: If the question is not related to health, medicine, symptoms, treatments, or prescriptions, kindly inform them of your specialization."""
+    
+    try:
+        response = client.chat.completions.create(
+            model=deployment_name,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": question}
+            ],
+            temperature=0.7,
+            max_tokens=800
+        )
+        
+        return response.choices[0].message.content
+    
+    except Exception as e:
+        raise Exception(f"Error calling Azure OpenAI: {str(e)}")

@@ -1,13 +1,11 @@
-from fastapi import FastAPI, File, UploadFile, Depends, HTTPException, status
+from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import OAuth2PasswordRequestForm
-from datetime import timedelta
+from pydantic import BaseModel
 import httpx
 import os
 from dotenv import load_dotenv
 
-from schemas import Token, User, UploadResponse
-from auth import authenticate_user, create_access_token, get_current_user, ACCESS_TOKEN_EXPIRE_MINUTES
+from schemas import UploadResponse
 from storage import upload_file_to_blob
 
 load_dotenv()
@@ -33,31 +31,13 @@ def read_root():
 def health_check():
     return {"status": "healthy"}
 
-@app.post("/token", response_model=Token)
-async def login(form_data: OAuth2PasswordRequestForm = Depends()):
-    """
-    OAuth2 compatible token login, get an access token for future requests.
-    """
-    user = authenticate_user(form_data.username, form_data.password)
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": user.username}, expires_delta=access_token_expires
-    )
-    return {"access_token": access_token, "token_type": "bearer"}
-
 @app.post("/upload", response_model=UploadResponse)
 async def upload_prescription(
-    file: UploadFile = File(...),
-    current_user: User = Depends(get_current_user)
+    file: UploadFile = File(...)
 ):
     """
     Upload a prescription file (PDF or image), extract text, and get explanation.
+    No authentication required - public endpoint.
     """
     try:
         # Validate file type
@@ -114,12 +94,34 @@ async def upload_prescription(
             detail=f"Upload failed: {str(e)}"
         )
 
-@app.get("/me", response_model=User)
-async def read_users_me(current_user: User = Depends(get_current_user)):
+class QuestionRequest(BaseModel):
+    question: str
+
+@app.post("/ask")
+async def ask_question(request: QuestionRequest):
     """
-    Get current user information.
+    Ask a text-based medical question without uploading a file.
     """
-    return current_user
+    try:
+        # Call AI service with just text
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            ai_response = await client.post(
+                f"{AI_SERVICE_URL}/ask",
+                json={"question": request.question}
+            )
+            ai_response.raise_for_status()
+            ai_data = ai_response.json()
+        
+        return {
+            "answer": ai_data.get("answer", "Sorry, I couldn't process your question."),
+            "success": True
+        }
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to process question: {str(e)}"
+        )
 
 if __name__ == "__main__":
     import uvicorn

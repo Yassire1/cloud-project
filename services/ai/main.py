@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 from schemas import ExtractionRequest, ExtractionResponse
 from extraction import extract_text_from_pdf, get_image_url
-from llm_client import explain_prescription_text, explain_prescription_image
+from llm_client import explain_prescription_text, explain_prescription_image, answer_medical_question
 
 load_dotenv()
 
@@ -71,6 +71,34 @@ async def extract_and_explain(request: ExtractionRequest):
             success=False,
             error=str(e)
         )
+
+@app.post("/ask")
+async def ask_question(request: dict):
+    """
+    Answer a text-based question without file upload.
+    """
+    try:
+        question = request.get("question", "")
+        
+        if not question:
+            return {
+                "answer": "Please ask me a question!",
+                "success": True
+            }
+        
+        # Use LLM to answer the question with medical context
+        answer = answer_medical_question(question)
+        
+        return {
+            "answer": answer,
+            "success": True
+        }
+    
+    except Exception as e:
+        return {
+            "answer": f"Sorry, I encountered an error: {str(e)}",
+            "success": False
+        }
 
 if __name__ == "__main__":
     import uvicorn

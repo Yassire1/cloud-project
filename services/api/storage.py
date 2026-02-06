@@ -1,6 +1,7 @@
 import os
 from datetime import datetime, timedelta
 from azure.storage.blob import BlobServiceClient, generate_blob_sas, BlobSasPermissions
+from azure.core.exceptions import ResourceExistsError
 from azure.identity import DefaultAzureCredential
 
 def get_blob_service_client():
@@ -13,12 +14,19 @@ def get_blob_service_client():
     return BlobServiceClient.from_connection_string(connection_string)
 
 def get_container_client(container_name: str = None):
-    """Get container client."""
+    """Get container client and create if not exists."""
     if not container_name:
         container_name = os.getenv("AZURE_STORAGE_CONTAINER_NAME", "prescriptions")
     
     blob_service_client = get_blob_service_client()
-    return blob_service_client.get_container_client(container_name)
+    container_client = blob_service_client.get_container_client(container_name)
+    
+    try:
+        container_client.create_container()
+    except ResourceExistsError:
+        pass
+        
+    return container_client
 
 def upload_file_to_blob(file_content: bytes, file_name: str, content_type: str) -> str:
     """Upload file to Azure Blob Storage and return URL."""

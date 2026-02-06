@@ -1,133 +1,106 @@
-// Configuration
-const API_URL = 'http://localhost:8000';
+// const API_URL = 'http://localhost:8000';
+const API_URL = 'https://api-app.lemonfield-dd448472.eastus2.azurecontainerapps.io'; 
 
 // State
-let authToken = null;
+let selectedFile = null;
 
 // DOM Elements
-const loginSection = document.getElementById('loginSection');
-const uploadSection = document.getElementById('uploadSection');
-const loginForm = document.getElementById('loginForm');
-const logoutBtn = document.getElementById('logoutBtn');
-const uploadArea = document.getElementById('uploadArea');
+const chatMessages = document.getElementById('chatMessages');
+const messageInput = document.getElementById('messageInput');
+const sendBtn = document.getElementById('sendBtn');
+const attachBtn = document.getElementById('attachBtn');
 const fileInput = document.getElementById('fileInput');
-const loadingSection = document.getElementById('loadingSection');
-const resultSection = document.getElementById('resultSection');
-const explanationText = document.getElementById('explanationText');
-const extractedText = document.getElementById('extractedText');
-const uploadAnotherBtn = document.getElementById('uploadAnotherBtn');
-const loginError = document.getElementById('loginError');
-const uploadError = document.getElementById('uploadError');
+const filePreview = document.getElementById('filePreview');
+const fileName = document.getElementById('fileName');
+const removeFile = document.getElementById('removeFile');
 
 // Event Listeners
-loginForm.addEventListener('submit', handleLogin);
-logoutBtn.addEventListener('click', handleLogout);
-uploadArea.addEventListener('click', () => fileInput.click());
-uploadArea.addEventListener('dragover', handleDragOver);
-uploadArea.addEventListener('drop', handleDrop);
+sendBtn.addEventListener('click', handleSend);
+messageInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleSend();
+    }
+});
+attachBtn.addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', handleFileSelect);
-uploadAnotherBtn.addEventListener('click', resetUpload);
+removeFile.addEventListener('click', clearFile);
 
-// Login Handler
-async function handleLogin(e) {
-    e.preventDefault();
-    
-    const username = document.getElementById('username').value;
-    const password = document.getElementById('password').value;
-    
-    loginError.style.display = 'none';
-    
-    try {
-        const formData = new URLSearchParams();
-        formData.append('username', username);
-        formData.append('password', password);
-        
-        const response = await fetch(`${API_URL}/token`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: formData
-        });
-        
-        if (!response.ok) {
-            throw new Error('Invalid credentials');
-        }
-        
-        const data = await response.json();
-        authToken = data.access_token;
-        
-        // Show upload section
-        loginSection.style.display = 'none';
-        uploadSection.style.display = 'block';
-        
-    } catch (error) {
-        loginError.textContent = 'Login failed. Please check your credentials.';
-        loginError.style.display = 'block';
-    }
-}
-
-// Logout Handler
-function handleLogout() {
-    authToken = null;
-    uploadSection.style.display = 'none';
-    loginSection.style.display = 'block';
-    resetUpload();
-}
-
-// File Upload Handlers
-function handleDragOver(e) {
-    e.preventDefault();
-    uploadArea.style.borderColor = '#667eea';
-    uploadArea.style.background = '#f7fafc';
-}
-
-function handleDrop(e) {
-    e.preventDefault();
-    uploadArea.style.borderColor = '#cbd5e0';
-    uploadArea.style.background = '';
-    
-    const files = e.dataTransfer.files;
-    if (files.length > 0) {
-        handleFile(files[0]);
-    }
-}
-
+// File Selection
 function handleFileSelect(e) {
     const files = e.target.files;
     if (files.length > 0) {
-        handleFile(files[0]);
+        const file = files[0];
+        
+        // Validate file type
+        const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
+        if (!allowedTypes.includes(file.type)) {
+            addMessage('Please upload a PDF, JPG, or PNG file.', 'error');
+            return;
+        }
+        
+        // Validate file size (max 10MB)
+        if (file.size > 10 * 1024 * 1024) {
+            addMessage('File size must be less than 10MB.', 'error');
+            return;
+        }
+        
+        selectedFile = file;
+        fileName.textContent = file.name;
+        filePreview.style.display = 'flex';
     }
 }
 
-async function handleFile(file) {
-    // Validate file type
-    const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
-    if (!allowedTypes.includes(file.type)) {
-        showError('Please upload a PDF, JPG, or PNG file.');
+function clearFile() {
+    selectedFile = null;
+    fileInput.value = '';
+    filePreview.style.display = 'none';
+}
+
+// Send Message/File
+async function handleSend() {
+    const message = messageInput.value.trim();
+    
+    if (!message && !selectedFile) {
         return;
     }
     
-    // Validate file size (max 10MB)
-    if (file.size > 10 * 1024 * 1024) {
-        showError('File size must be less than 10MB.');
-        return;
+    // Display user message
+    if (message) {
+        addMessage(message, 'user');
     }
+    
+    if (selectedFile) {
+        addMessage(`📎 ${selectedFile.name}`, 'user');
+    }
+    
+    messageInput.value = '';
     
     // Show loading
-    uploadArea.style.display = 'none';
-    uploadError.style.display = 'none';
-    loadingSection.style.display = 'block';
+    const loadingId = addMessage('Processing...', 'loading');
     
     try {
+        if (selectedFile) {
+            // Upload file for explanation
+            await handleFileUpload(loadingId);
+        } else {
+            // Text-only question
+            await handleTextQuestion(message, loadingId);
+        }
+    } catch (error) {
+        removeMessage(loadingId);
+        addMessage(`Error: ${error.message}`, 'error');
+    }
+}
+
+// Handle File Upload
+async function handleFileUpload(loadingId) {
+    try {
         const formData = new FormData();
-        formData.append('file', file);
+        formData.append('file', selectedFile);
         
         const response = await fetch(`${API_URL}/upload`, {
             method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${authToken}`
-            },
             body: formData
         });
         
@@ -138,28 +111,80 @@ async function handleFile(file) {
         
         const data = await response.json();
         
-        // Show results
-        loadingSection.style.display = 'none';
-        resultSection.style.display = 'block';
-        explanationText.textContent = data.explanation;
-        extractedText.textContent = data.extracted_text;
+        // Remove loading message
+        removeMessage(loadingId);
+        
+        // Show explanation
+        addMessage(data.explanation, 'bot');
+        
+        // Clear file
+        clearFile();
         
     } catch (error) {
-        loadingSection.style.display = 'none';
-        uploadArea.style.display = 'block';
-        showError(error.message);
+        removeMessage(loadingId);
+        throw error;
     }
 }
 
-function showError(message) {
-    uploadError.textContent = message;
-    uploadError.style.display = 'block';
+// Handle Text Question
+async function handleTextQuestion(question, loadingId) {
+    try {
+        const response = await fetch(`${API_URL}/ask`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ question: question })
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Failed to get answer');
+        }
+        
+        const data = await response.json();
+        
+        // Remove loading message
+        removeMessage(loadingId);
+        
+        // Show answer
+        addMessage(data.answer, 'bot');
+        
+    } catch (error) {
+        removeMessage(loadingId);
+        throw error;
+    }
 }
 
-function resetUpload() {
-    uploadArea.style.display = 'block';
-    loadingSection.style.display = 'none';
-    resultSection.style.display = 'none';
-    uploadError.style.display = 'none';
-    fileInput.value = '';
+// Add Message to Chat
+function addMessage(text, type) {
+    const messageId = `msg-${Date.now()}`;
+    const messageDiv = document.createElement('div');
+    messageDiv.id = messageId;
+    messageDiv.className = `message ${type}-message`;
+    
+    const contentDiv = document.createElement('div');
+    contentDiv.className = 'message-content';
+    
+    if (type === 'loading') {
+        contentDiv.innerHTML = '<div class="typing-indicator"><span></span><span></span><span></span></div>';
+    } else {
+        contentDiv.textContent = text;
+    }
+    
+    messageDiv.appendChild(contentDiv);
+    chatMessages.appendChild(messageDiv);
+    
+    // Scroll to bottom
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    
+    return messageId;
+}
+
+// Remove Message
+function removeMessage(messageId) {
+    const message = document.getElementById(messageId);
+    if (message) {
+        message.remove();
+    }
 }
