@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medical Ordonnance Explainer</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Login Section -->
+        <div id="loginSection" class="section">
+            <div class="card">
+                <h1>Medical Ordonnance Explainer</h1>
+                <p class="subtitle">Upload your prescription to get a simple explanation</p>
+                
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label for="username">Username</label>
+                        <input type="text" id="username" name="username" value="patient" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="password">Password</label>
+                        <input type="password" id="password" name="password" value="demo123" required>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">Login</button>
+                </form>
+                
+                <div id="loginError" class="error" style="display: none;"></div>
+            </div>
+        </div>
+
+        <!-- Upload Section -->
+        <div id="uploadSection" class="section" style="display: none;">
+            <div class="card">
+                <div class="header">
+                    <h1>Upload Your Prescription</h1>
+                    <button id="logoutBtn" class="btn btn-secondary">Logout</button>
+                </div>
+                
+                <div class="upload-area" id="uploadArea">
+                    <svg width="64" height="64" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                    </svg>
+                    <p>Drop your prescription here or click to browse</p>
+                    <p class="small">Supports PDF, JPG, PNG</p>
+                    <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png" style="display: none;">
+                </div>
+                
+                <div id="loadingSection" style="display: none;">
+                    <div class="loader"></div>
+                    <p>Processing your prescription...</p>
+                </div>
+                
+                <div id="resultSection" style="display: none;">
+                    <h2>Explanation</h2>
+                    <div id="explanationText" class="result-box"></div>
+                    
+                    <h3>Extracted Text</h3>
+                    <div id="extractedText" class="result-box small-text"></div>
+                    
+                    <button id="uploadAnotherBtn" class="btn btn-primary">Upload Another</button>
+                </div>
+                
+                <div id="uploadError" class="error" style="display: none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
